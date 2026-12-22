@@ -157,6 +157,43 @@ MCP クライアントに接続した後、次のプロンプトを入力して�
 
 検索語や辞書によって結果が異なります。必要に応じて「辞書」アプリの設定で対象の辞書を有効にしてください。
 
+## `AGENTS.md` の設定例
+
+Codex などから辞書を用途に応じて選択させたい場合は、利用するプロジェクトの `AGENTS.md` に次のような指示を追加できます。以下は開発環境の `list_dictionaries` で確認した5種類の辞書に対応する例です。
+
+```markdown
+## 辞書の利用
+
+単語の意味・用法、翻訳、類義語、Apple の用語を確認する場合は、macos-dict-mcp を活用する。
+最初に `list_dictionaries` で有効な辞書を確認し、目的に合った辞書の識別子を `lookup_word` の `dictionary` に指定する。
+
+### 辞書の使い分け
+
+| 辞書 | 識別子 | 適した用途 |
+| --- | --- | --- |
+| New Oxford American Dictionary | `com.apple.dictionary.NOAD` | 英単語の正確な意味、語義の違い、品詞、発音、英語での用例 |
+| Oxford American Writer’s Thesaurus | `com.apple.dictionary.OAWT` | 英語の類義語・反意語、英作文や英文の言い換え、語彙の選択 |
+| スーパー大辞林 | `com.apple.dictionary.ja.Daijirin` | 日本語の意味、読み方、慣用表現、語源、表記や用法の確認 |
+| ウィズダム英和辞典 / ウィズダム和英辞典 | `com.apple.dictionary.ja-en.WISDOM` | 日英翻訳・英日翻訳、英単語の訳語、自然な英語表現、語法や例文 |
+| Apple Dictionary | `com.apple.dictionary.AppleDictionary` | macOS・iOS の機能名、Apple 製品やサービスの用語の確認 |
+
+### 利用例
+
+- `serendipity` の英語での意味を確認するには、英英辞典を使う。
+- 英文で `happy` の言い換えを探すには、英語類語辞典を使う。
+- 「自然」の日本語としての意味や読み方を確認するには、大辞林を使う。
+- 「自然」を英訳するには、ウィズダム和英辞典を使う。`natural` の訳語を調べる場合も同じ辞書を指定する。
+- `AirDrop` や `Handoff` の意味を確認するには、Apple Dictionary を使う。
+
+### 検索と回答のルール
+
+- 文脈に合った語義を選ぶ。翻訳や英文推敲では、必要に応じて英英辞典・英和和英辞典・英語類語辞典を組み合わせる。
+- 指定した辞書に結果がない場合は、見出し語の原形や別の表記で再検索するか、目的に合う別の有効な辞書を検索する。
+- 複数の辞書を比較する必要がある場合は、関連する辞書を個別に検索するか、`dictionary` を省略して全辞書から検索する。
+- 回答には参照した辞書名を添える。語釈に基づく説明と文脈に応じた翻訳・推敲の提案を区別する。
+- 該当する辞書が有効でない場合や検索結果がない場合は、その旨を伝える。
+```
+
 ## MCP Inspector での動作確認
 
 AI を通さずに MCP プロトコルやツールの動作を確認するには、[MCP Inspector](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector) を使用できます。Node.js と npm が必要です。
