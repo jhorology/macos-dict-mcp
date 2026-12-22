@@ -15,20 +15,19 @@ macOS の Dictionary Services を利用するため、検索対象の辞書に�
 
 ## ビルドとインストール
 
-リポジトリのルートで実行します。
+リポジトリのルートで `install.sh` を実行します。リリースビルド、`strip` による軽量化、`~/.local/bin` へのインストールをまとめて行います。
 
 ```sh
-swift build -c release
+./install.sh
 ```
 
-MCP クライアントから安定したパスで起動できるように、ビルドした実行ファイルを `~/.local/bin` に配置します。
+インストール先を変更する場合は `INSTALL_DIR` を指定できます。
 
 ```sh
-mkdir -p "$HOME/.local/bin"
-cp "$(swift build -c release --show-bin-path)/macos-dict-mcp" "$HOME/.local/bin/macos-dict-mcp"
+INSTALL_DIR="$HOME/bin" ./install.sh
 ```
 
-ソースコードを変更した場合は、再ビルドして実行ファイルをコピーし直します。開発中はリポジトリで `swift run macos-dict-mcp` を実行することもできます。
+ソースコードを変更した場合は、再度 `./install.sh` を実行します。開発中はリポジトリで `swift run macos-dict-mcp` を実行することもできます。
 
 ## MCP クライアントの設定
 
