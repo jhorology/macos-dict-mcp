@@ -105,7 +105,9 @@ args = []
 | 引数 | 型 | 必須 | 説明 |
 | --- | --- | --- | --- |
 | `term` | string | はい | 検索する単語または語句 |
-| `dictionary` | string | いいえ | 辞書の表示名または識別子。省略すると有効な全辞書を検索 |
+| `dictionary` | string | いいえ | 辞書の表示名または識別子。省略・空文字・`null` の場合は有効な全辞書を検索 |
+| `max_results` | integer | いいえ | 返す結果件数の上限（1 以上）。省略時は全件 |
+| `max_definition_chars` | integer | いいえ | 1 エントリあたりの語釈の最大文字数（1 以上）。超過時は末尾に `…` を付けて切り詰め、`truncated: true` を付与 |
 
 全辞書を検索する場合の引数例です。
 
@@ -132,15 +134,16 @@ args = []
     {
       "headword": "apple",
       "dictionary": "New Oxford American Dictionary",
+      "dictionary_identifier": "com.apple.dictionary.NOAD",
       "definition": "（語釈テキスト）"
     }
   ]
 }
 ```
 
-同じ辞書に複数の該当項目がある場合は、それぞれを返します。該当項目がなければ `{"results": []}` を返し、指定された辞書が有効でない場合や必須引数に誤りがある場合はツールエラーを返します。
+同じ辞書に複数の該当項目がある場合は、それぞれを返します。`max_definition_chars` により語釈が切り詰められた項目には `"truncated": true` が付与されます。該当項目がなければ `{"results": []}` を返し、指定された辞書が有効でない場合や必須引数に誤りがある場合はツールエラーを返します。
 
-両ツールは MCP の `structuredContent` に加えて、同じ内容を JSON 文字列として `content` にも返します。
+両ツールには読み取り専用の MCP Tool Annotations（`readOnlyHint` 等）と `outputSchema` を設定しており、`structuredContent` に加えて同じ内容を JSON 文字列として `content` にも返します。
 
 ## 動作確認用のプロンプト
 
@@ -224,11 +227,14 @@ tail -f "$HOME/Library/Logs/macos-dict-mcp/server.log"
 # デバッグビルド
 swift build
 
+# テスト実行
+swift test
+
 # フォーマット（.swift-format の設定を使用）
-swift package --allow-writing-to-package-directory format-source-code
+swift format --in-place --recursive Sources Tests
 
 # Lint チェック
-swift package lint-source-code
+swift format lint --recursive Sources Tests
 ```
 
 ### ソース構成

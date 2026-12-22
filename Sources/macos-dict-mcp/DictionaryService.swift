@@ -30,19 +30,39 @@ import Foundation
   _ format: CFIndex
 ) -> Unmanaged<CFString>?
 
-struct DictionaryInfo: Encodable, Sendable {
+struct DictionaryInfo: Encodable, Equatable, Sendable {
   let name: String
   let identifier: String
 }
 
-struct DictionaryEntry: Encodable, Sendable {
+struct DictionaryEntry: Encodable, Equatable, Sendable {
   let headword: String
   let dictionary: String
+  let dictionaryIdentifier: String
   let definition: String
+  let truncated: Bool?
+
+  private enum CodingKeys: String, CodingKey {
+    case headword
+    case dictionary
+    case dictionaryIdentifier = "dictionary_identifier"
+    case definition
+    case truncated
+  }
+}
+
+protocol DictionaryProviding: Sendable {
+  func listDictionaries() async -> [DictionaryInfo]
+  func lookup(
+    term: String,
+    dictionary: String?,
+    maxResults: Int?,
+    maxDefinitionChars: Int?
+  ) async throws -> [DictionaryEntry]
 }
 
 // 辞書 API へのアクセスを直列化する。
-actor DictionaryService {
+actor DictionaryService: DictionaryProviding {
   private struct ActiveDictionary {
     let reference: DCSDictionary
     let info: DictionaryInfo
@@ -65,36 +85,64 @@ actor DictionaryService {
 
   func listDictionaries() -> [DictionaryInfo] { activeDictionaries().map(\.info) }
 
-  func lookup(term: String, dictionary: String?) throws -> [DictionaryEntry] {
+  func lookup(
+    term: String,
+    dictionary: String?,
+    maxResults: Int? = nil,
+    maxDefinitionChars: Int? = nil
+  ) throws -> [DictionaryEntry] {
+    let normalizedDictionary = dictionary?.trimmingCharacters(in: .whitespacesAndNewlines)
+    let filterKey = (normalizedDictionary?.isEmpty == false) ? normalizedDictionary : nil
+
     let dictionaries = activeDictionaries().filter { active in
-      guard let dictionary else { return true }
-      return active.info.name == dictionary || active.info.identifier == dictionary
+      guard let filterKey else { return true }
+      return active.info.name == filterKey || active.info.identifier == filterKey
     }
 
-    if let dictionary, dictionaries.isEmpty { throw DictionaryError.unknownDictionary(dictionary) }
+    if let filterKey, dictionaries.isEmpty { throw DictionaryError.unknownDictionary(filterKey) }
 
-    return dictionaries.flatMap { active in
+    var entries: [DictionaryEntry] = []
+    for active in dictionaries {
+      if let maxResults, entries.count >= maxResults { break }
+
+      let remaining = maxResults.map { CFIndex($0 - entries.count) } ?? 0
       let records =
-        DCSCopyRecordsForSearchString(active.reference, term as CFString, 0, 0)?.takeRetainedValue()
-        as? [AnyObject] ?? []
+        DCSCopyRecordsForSearchString(active.reference, term as CFString, 0, remaining)?
+        .takeRetainedValue() as? [AnyObject] ?? []
 
-      return records.compactMap { record -> DictionaryEntry? in
+      for record in records {
+        if let maxResults, entries.count >= maxResults { break }
+
         // format 3 は DCSCopyTextDefinition が使用するプレーンテキスト形式。
         guard let headword = DCSRecordGetHeadword(record)?.takeUnretainedValue(),
-          let definition = DCSRecordCopyDefinition(record, 3)?.takeRetainedValue()
-        else { return nil }
+          let rawDefinition = DCSRecordCopyDefinition(record, 3)?.takeRetainedValue()
+        else { continue }
 
-        return DictionaryEntry(
-          headword: headword as String,
-          dictionary: active.info.name,
-          definition: (definition as String).trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleaned = (rawDefinition as String).trimmingCharacters(in: .whitespacesAndNewlines)
+        let (definition, truncated) = truncateDefinition(cleaned, maxChars: maxDefinitionChars)
+
+        entries.append(
+          DictionaryEntry(
+            headword: headword as String,
+            dictionary: active.info.name,
+            dictionaryIdentifier: active.info.identifier,
+            definition: definition,
+            truncated: truncated ? true : nil
+          )
         )
       }
     }
+
+    return entries
   }
 }
 
-private enum DictionaryError: LocalizedError {
+func truncateDefinition(_ text: String, maxChars: Int?) -> (text: String, truncated: Bool) {
+  guard let maxChars, maxChars > 0, text.count > maxChars else { return (text, false) }
+  return (String(text.prefix(maxChars)) + "…", true)
+}
+
+enum DictionaryError: LocalizedError, Equatable {
   case unknownDictionary(String)
 
   var errorDescription: String? {

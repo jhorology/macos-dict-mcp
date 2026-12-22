@@ -19,5 +19,12 @@ let package = Package(
         .product(name: "Logging", package: "swift-log"), "Utilities",
       ]
     ),
+    .testTarget(
+      name: "macos-dict-mcpTests",
+      dependencies: [
+        "macos-dict-mcp", "Utilities", .product(name: "MCP", package: "swift-sdk"),
+        .product(name: "Logging", package: "swift-log"),
+      ]
+    ),
   ]
 )
